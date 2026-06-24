@@ -1,0 +1,44 @@
+services:
+  web:
+    image: bugsink/bugsink:2
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    ports:
+      - ${WEB_PORT:-4001}:8000
+    environment:
+      - TIME_ZONE=Asia/Makassar
+      # Generate Secret Key with: openssl rand -base64 50
+      - SECRET_KEY=${WEB_SECRET_KEY}
+      - CREATE_SUPERUSER=admin@example.com:changeme
+      - PORT=8000
+      - DATABASE_URL=postgresql://bugsinkuser:changeme@db:5432/bugsink
+      - BEHIND_HTTPS_PROXY=false
+      - USE_X_FORWARDED_HOST=false
+      - ALLOWED_HOSTS=${WEB_ALLOWED_HOSTS:-*}
+      - BASE_URL=http://10.10.100.155:4001/
+    healthcheck:
+      test: ["CMD-SHELL", "python -c 'import requests; requests.get(\"http://localhost:8000/\").raise_for_status()'"]
+      interval: 5s
+      timeout: 20s
+      retries: 10
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=bugsinkuser
+      - POSTGRES_PASSWORD=changeme
+      - POSTGRES_DB=bugsink
+    ports:
+      - ${DB_PORT:-4002}:5432
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: pg_isready -h db
+      retries: 5
+      start_period: 10s
+      interval: 5s
+      timeout: 5s
+volumes:
+  db_data:
